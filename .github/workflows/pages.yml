@@ -1,0 +1,54 @@
+name: Deploy Focus Quest to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Store the screenshot as a PNG
+        if: hashFiles('.github/screenshot.png.base64') != ''
+        run: |
+          set -euo pipefail
+          base64 --decode .github/screenshot.png.base64 > screenshot.png
+          echo "185095f0c2e46d0c26e2c29588f91ebc5f7e6738de95c1fca1972df8f0232375  screenshot.png" | sha256sum --check
+          git rm .github/screenshot.png.base64
+          git add screenshot.png
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Store Focus Quest screenshot as PNG"
+          git push origin HEAD:main
+
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v6
+        with:
+          enablement: true
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: .
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

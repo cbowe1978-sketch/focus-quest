@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Focus Quest</title>
+<style>
+:root{--bg:#1b1f3b;--card:#2c3168;--acc:#ffcc00;--ok:#2ecc71;--no:#ff7f50;--tx:#fff;--b2:#6c5ce7}
+body.calm{--bg:#e8f1ee;--card:#cfe3dc;--acc:#5b8c85;--ok:#7fb69e;--no:#d9a679;--tx:#2d3e3a;--b2:#8fb3c9}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;transition:background .4s}
+.scr{display:none;max-width:720px;margin:auto;padding:16px;text-align:center}.scr.on{display:block}
+h1{font-size:2.4em;margin:.3em 0}button{font-size:1.4em;border:0;border-radius:18px;padding:18px 22px;margin:8px;cursor:pointer;background:var(--b2);color:#fff;min-width:64px;min-height:64px;font-weight:700;transition:transform .1s}
+button:active{transform:scale(.94)}.hg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.hg .big{margin:0;width:100%;font-size:1.25em;padding:14px 8px}.big small{display:block;font-size:.6em;opacity:.7;font-weight:400;margin-top:4px}.passage{font-size:1.25em;background:var(--card);border-radius:14px;padding:14px;text-align:left;line-height:1.4}
+.big{display:block;width:calc(100% - 16px);font-size:1.6em;background:var(--card);color:var(--tx);border:3px solid var(--acc)}
+.stats{display:flex;justify-content:space-around;background:var(--card);border-radius:18px;padding:12px;font-size:1.2em}
+.bar{height:22px;background:var(--card);border-radius:11px;overflow:hidden;margin:12px 0}.bar i{display:block;height:100%;background:var(--acc);transition:width .4s}
+.badges span{font-size:2em;margin:4px;opacity:.25}.badges span.got{opacity:1}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:1.3em}
+.q{font-size:3em;margin:24px 0;font-weight:800;min-height:1.3em}.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.opts button{font-size:1.8em;background:var(--card);color:var(--tx);border:3px solid var(--b2)}
+.ok{background:var(--ok)!important}.no{background:var(--no)!important}
+.fx{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);font-size:4em;pointer-events:none;animation:pop .7s forwards}
+@keyframes pop{to{opacity:0;transform:translate(-50%,-150%) scale(1.5)}}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.grid button{font-size:2.2em;height:90px;margin:0}
+.pads{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:360px;margin:auto}.pads button{height:120px;margin:0;opacity:.55}.pads button.lit{opacity:1;transform:scale(1.05)}
+.breath{width:140px;height:140px;border-radius:50%;background:var(--acc);margin:30px auto;animation:br 8s ease-in-out infinite}
+@keyframes br{0%,100%{transform:scale(.6)}50%{transform:scale(1.2)}}
+#pauseOv{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;flex-direction:column;color:#fff;font-size:2em}
+</style></head><body>
+<div id="home" class="scr on">
+<h1>🚀 Focus Quest</h1>
+<div class="stats"><div>⭐ <b id="hPts">0</b></div><div>🏅 Lv <b id="hLv">1</b></div><div>🔥 <b id="hBest">0</b></div></div>
+<div class="bar"><i id="hBar"></i></div>
+<div class="hg">
+<button class="big" onclick="start('math')">➗<br>Math Blaster<small id="pl-math"></small></button>
+<button class="big" onclick="start('word')">🔤<br>Word Builder<small id="pl-word"></small></button>
+<button class="big" onclick="start('mem')">🧠<br>Memory Lights<small id="pl-mem"></small></button>
+<button class="big" onclick="start('sci')">🔬<br>Science Sprint<small id="pl-sci"></small></button>
+<button class="big" onclick="start('story')">📖<br>Story Snap<small id="pl-story"></small></button>
+<button class="big" onclick="start('geo')">🌍<br>Geo Dash<small id="pl-geo"></small></button>
+</div>
+<div class="badges" id="badges"></div>
+<button onclick="toggleCalm()">🌿 Calm colors</button><button onclick="toggleSnd()" id="sndB">🔊</button>
+</div>
+<div id="game" class="scr">
+<div class="top"><button onclick="pause()">⏸</button><span>⭐ <b id="gPts">0</b></span><span>🔥 <b id="gStr">0</b></span><span>⏱ <b id="gT">60</b></span></div>
+<div class="bar"><i id="gBar"></i></div>
+<div id="area"></div>
+</div>
+<div id="brk" class="scr"><h1>🌈 Brain Break</h1><p style="font-size:1.4em" id="brkMsg"></p><div class="breath"></div><p id="brkTxt" style="font-size:1.5em">Breathe in… breathe out…</p>
+<button class="big" onclick="home()">✅ Done!</button></div>
+<div id="pauseOv"><div>⏸ Paused</div><button onclick="resume()">▶ Go</button><button onclick="quit()">🏠 Home</button></div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const KEY="focusQuest1";
+let S=Object.assign({pts:0,best:0,rounds:0,calm:false,snd:true,lvl:{math:1,word:1,mem:3},badges:[],played:{}},JSON.parse(localStorage.getItem(KEY)||"{}"));
+S.lvl=Object.assign({math:1,word:1,mem:3,sci:1,story:1,geo:1},S.lvl);S.played=S.played||{};
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const BADGES=[["🥉","First round",s=>s.rounds>=1],["🔥","Streak of 5",s=>s.best>=5],["🌟","100 points",s=>s.pts>=100],["🚀","Streak of 15",s=>s.best>=15],["🏆","10 rounds",s=>s.rounds>=10],["💎","1000 points",s=>s.pts>=1000],["🧭","Tried all 6 games",s=>Object.keys(s.played).length>=6],["🔬","5 Science rounds",s=>(s.played.sci||0)>=5],["📚","5 Story rounds",s=>(s.played.story||0)>=5],["🗺️","5 Geo rounds",s=>(s.played.geo||0)>=5]];
+const level=()=>1+Math.floor(S.pts/150);
+let ac;function beep(f,d=.12,t="sine"){if(!S.snd)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=t;o.frequency.value=f;g.gain.setValueAtTime(.2,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+const good=()=>{beep(660);setTimeout(()=>beep(880),90)},soft=()=>beep(300,.15,"triangle");
+function fx(t){const d=document.createElement("div");d.className="fx";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),700)}
+function show(id){document.querySelectorAll(".scr").forEach(s=>s.classList.toggle("on",s.id===id))}
+function renderHome(){$("hPts").textContent=S.pts;$("hLv").textContent=level();$("hBest").textContent=S.best;$("hBar").style.width=(S.pts%150)/1.5+"%";
+$("badges").innerHTML=BADGES.map(b=>`<span title="${b[1]}" class="${S.badges.includes(b[0])?"got":""}">${b[0]}</span>`).join("");["math","word","mem","sci","story","geo"].forEach(k=>$("pl-"+k).textContent=(S.played[k]||0)+((S.played[k]===1)?" round":" rounds")+" · Lv "+S.lvl[k]);document.body.classList.toggle("calm",S.calm);$("sndB").textContent=S.snd?"🔊":"🔇"}
+function toggleCalm(){S.calm=!S.calm;save();renderHome()}function toggleSnd(){S.snd=!S.snd;save();renderHome()}
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));const shuf=a=>a.sort(()=>Math.random()-.5);
+let G=null,timer=null;const LEN=75;
+function start(type){G={type,pts:0,str:0,best:0,t:LEN,paused:false,ok:0,n:0};show("game");upd();timer=setInterval(tick,1000);next()}
+function tick(){if(G.paused)return;G.t--;upd();if(G.t<=0)end()}
+function upd(){$("gPts").textContent=G.pts;$("gStr").textContent=G.str;$("gT").textContent=G.t;$("gBar").style.width=(G.t/LEN*100)+"%"}
+function pause(){G.paused=true;$("pauseOv").style.display="flex"}function resume(){G.paused=false;$("pauseOv").style.display="none"}
+function quit(){resume();clearInterval(timer);end()}
+function answer(right,btn){if(G.paused||G.lock)return;G.n++;
+ if(right){G.ok++;G.str++;G.best=Math.max(G.best,G.str);const p=10+Math.min(G.str,10)*2;G.pts+=p;good();fx(G.str%5===0?"🔥x"+G.str:"+"+p);btn&&btn.classList.add("ok");adapt(1)}
+ else{G.str=0;soft();fx("💪 Try next!");btn&&btn.classList.add("no");adapt(-1)}
+ upd();G.lock=true;const me=G;setTimeout(()=>{if(G!==me)return;G.lock=false;if(G.t>0)next()},right?350:900)}
+function adapt(d){const k=G.type,L=S.lvl;if(k==="mem")return;G.ad=(G.ad||0)+d;if(G.ad>=3){L[k]=Math.min(k==="math"?5:3,L[k]+1);G.ad=0}else if(G.ad<=-2){L[k]=Math.max(1,L[k]-1);G.ad=0}}
+function opts(q,correct,list,showRight){$("area").innerHTML=`<div class="q">${q}</div><div class="opts"></div>`;const o=$("area").lastChild;
+ shuf([...new Set(list)]).forEach(v=>{const b=document.createElement("button");b.textContent=v;b.onclick=()=>{if(v!==correct)[...o.children].forEach(c=>c.textContent===correct&&c.classList.add("ok"));answer(v===correct,b)};o.appendChild(b)})}
+function next(){({math:mathQ,word:wordQ,mem:memQ,sci:()=>bankQ(SCI,"🔬"),story:storyQ,geo:()=>bankQ(GEO,"🌍")})[G.type]()}
+// Math
+function mathQ(){const L=S.lvl.math;let q,a,k=rnd(0,L>=3?3:L>=2?2:1);
+ if(k===0){const x=rnd(2,L+5),y=rnd(2,L+6);q=`${x} × ${y}`;a=x*y}
+ else if(k===1){const y=rnd(2,L+5),a0=rnd(2,L+6);q=`${a0*y} ÷ ${y}`;a=a0}
+ else if(k===2){const d=[2,3,4,5,6,8,10][rnd(0,6)],n=rnd(1,d-1),m=rnd(2,4);q=`${n}/${d} = ?/${d*m}`;a=n*m}
+ else{const d=[2,4,5,10][rnd(0,3)],t=d*rnd(2,L+3),n=rnd(1,d-1);q=`${n}/${d} of ${t}`;a=t/d*n}
+ const s=new Set([a]);while(s.size<4){const w=a+rnd(-6,6);if(w>0)s.add(w)}
+ opts(q,String(a),[...s].map(String))}
+// Words
+const WORDS=[["because","becuase","becaus"],["friend","freind","frend"],["beautiful","beautifull","butiful"],["necessary","neccessary","necesary"],["separate","seperate","separite"],["believe","beleive","belive"],["tomorrow","tommorow","tomorow"],["different","diffrent","differant"],["receive","recieve","receeve"],["library","libary","liberry"],["calendar","calender","calandar"],["government","goverment","govermint"],["environment","enviroment","enviornment"],["knowledge","knowlege","nowledge"],["rhythm","rythm","rhythem"]];
+const MEAN=[["enormous","very big","very fast","very quiet"],["fragile","easy to break","very heavy","bright"],["ancient","very old","brand new","tiny"],["curious","wants to know","sleepy","angry"],["brave","not afraid","very tired","shy"],["gigantic","huge","soft","funny"],["swift","fast","slow","wet"],["exhausted","very tired","excited","hungry"],["generous","likes to share","greedy","loud"],["predict","guess what's next","forget","build"],["observe","watch closely","shout","hide"],["vanish","disappear","grow","laugh"]];
+function wordQ(){if(Math.random()<.5){const w=WORDS[rnd(0,WORDS.length-1)];opts("✏️ Pick the right spelling",w[0],w)}
+ else{const w=MEAN[rnd(0,MEAN.length-1)];opts("💬 "+w[0]+" means…",w[1],w.slice(1))}document.querySelector(".q").style.fontSize="2em"}
+// Banks: [difficulty, question, correct, ...wrong]; T/F uses "✅ True"/"❌ False"
+const T="✅ True",F="❌ False";
+const SCI=[[1,"☀️ The Sun is a star.",T,F],[1,"🌍 Earth is the closest planet to the Sun.",F,T],[1,"Which planet is the Red Planet? 🔴","Mars","Venus","Jupiter","Saturn"],[1,"Biggest planet?","Jupiter","Earth","Mars","Mercury"],[1,"🌙 The Moon makes its own light.",F,T],[1,"❤️ What pumps blood?","Heart","Lungs","Brain","Stomach"],[1,"🫁 We breathe with our…","Lungs","Kidneys","Liver","Bones"],[1,"🦇 Bats are mammals.",T,F],[1,"🐋 Whales are fish.",F,T],[1,"🧊 Ice is water as a…","Solid","Liquid","Gas","Plasma"],[1,"💨 Steam is water as a…","Gas","Solid","Liquid","Metal"],[1,"🌱 Plants need sunlight to make food.",T,F],[1,"🐸 A tadpole grows into a…","Frog","Fish","Lizard","Bird"],[2,"How many bones in an adult? 🦴","206","50","1000","12"],[2,"Planets in our solar system?","8","9","7","12"],[2,"🌿 Plants make food by…","Photosynthesis","Digestion","Evaporation","Erosion"],[2,"Gas plants give off?","Oxygen","Carbon dioxide","Helium","Smoke"],[2,"🧲 Magnets attract iron.",T,F],[2,"🔊 Sound travels faster than light.",F,T],[2,"Water boils at…(°C)","100","50","0","212"],[2,"Water freezes at…(°C)","0","100","32","-50"],[2,"🌋 Melted rock underground is…","Magma","Lava","Sand","Clay"],[2,"⚡ Which is a conductor?","Copper","Rubber","Wood","Plastic"],[2,"🕷️ How many legs does a spider have?","8","6","10","4"],[2,"🐝 Insects have 6 legs.",T,F],[3,"Biggest organ in the body?","Skin","Liver","Heart","Brain"],[3,"Earth's layer we live on?","Crust","Core","Mantle","Magma"],[3,"🌧️ Water rising as vapor is…","Evaporation","Condensation","Freezing","Melting"],[3,"☀️ Energy from the Sun is called…","Solar","Wind","Fossil","Nuclear"],[3,"Pull that keeps us on Earth?","Gravity","Magnetism","Friction","Wind"],[3,"🦈 Sharks have bones.",F,T],[3,"What do herbivores eat?","Plants","Meat","Both","Rocks"],[3,"🪐 Saturn could float in water (it's less dense).",T,F],[3,"🔥 Rubbing hands makes heat by…","Friction","Gravity","Magnetism","Light"]];
+const GEO=[[1,"How many continents?","7","5","6","9"],[1,"Biggest ocean? 🌊","Pacific","Atlantic","Indian","Arctic"],[1,"🇯🇵 is the flag of…","Japan","China","Korea","Brazil"],[1,"🇺🇸 is the flag of…","USA","UK","France","Canada"],[1,"🇨🇦 is the flag of…","Canada","USA","Mexico","Peru"],[1,"🇧🇷 is the flag of…","Brazil","Spain","Italy","India"],[1,"Capital of France?","Paris","Rome","Berlin","Madrid"],[1,"Capital of the USA?","Washington, D.C.","New York","Texas","Chicago"],[1,"🦘 Kangaroos live in…","Australia","Africa","Europe","Asia"],[1,"🐧 Coldest continent?","Antarctica","Asia","Europe","Africa"],[1,"Biggest US state?","Alaska","Texas","California","Ohio"],[2,"🇮🇹 is the flag of…","Italy","Mexico","Ireland","France"],[2,"🇬🇧 is the flag of…","United Kingdom","USA","Australia","Norway"],[2,"🇮🇳 is the flag of…","India","Ireland","Egypt","Iran"],[2,"🇲🇽 is the flag of…","Mexico","Italy","Spain","Chile"],[2,"Capital of Japan?","Tokyo","Kyoto","Seoul","Beijing"],[2,"Capital of the UK?","London","Paris","Dublin","Manchester"],[2,"Capital of Italy?","Rome","Venice","Milan","Athens"],[2,"Egypt is in…","Africa","Asia","Europe","South America"],[2,"Biggest continent?","Asia","Africa","Europe","Australia"],[2,"Ocean between USA and Europe?","Atlantic","Pacific","Indian","Arctic"],[2,"🌴 Which state is islands?","Hawaii","Florida","Nevada","Utah"],[2,"Capital of California?","Sacramento","Los Angeles","San Diego","Fresno"],[2,"Longest river in the world?","Nile","Amazon","Mississippi","Thames"],[3,"Capital of Australia?","Canberra","Sydney","Melbourne","Perth"],[3,"Capital of Canada?","Ottawa","Toronto","Vancouver","Montreal"],[3,"Capital of Texas?","Austin","Houston","Dallas","El Paso"],[3,"Capital of New York state?","Albany","New York City","Buffalo","Boston"],[3,"🇩🇪 is the flag of…","Germany","Belgium","Spain","Peru"],[3,"🇿🇦 is the flag of…","South Africa","Kenya","Jamaica","Brazil"],[3,"🏔️ Tallest mountain?","Everest","K2","Kilimanjaro","Denali"],[3,"Peru is in…","South America","Africa","Asia","Europe"],[3,"How many US states?","50","48","52","13"]];
+const STORY=[[1,"Mia planted a seed. She watered it every day. Soon a tiny green sprout popped up!","What did Mia grow?","A plant","A puppy","A cake","A kite"],[1,"Leo's dog Max loves the park. Max runs after balls and splashes in the pond.","What does Max love?","The park","Baths","Sleeping","The car"],[1,"It rained all morning. Ana put on her yellow boots and jumped in every puddle.","What color were Ana's boots?","Yellow","Red","Blue","Green"],[1,"The class built a robot from boxes. They gave it bottle-cap eyes and named it Bolt.","What was the robot's name?","Bolt","Max","Robo","Box"],[1,"Sam forgot his lunch. His friend Jay shared half of his sandwich with him.","What did Jay do?","Shared his sandwich","Ate alone","Went home","Laughed at Sam"],[2,"Owls hunt at night. Their big eyes help them see in the dark, and soft feathers make them silent.","Main idea?","How owls hunt at night","Owls sleep a lot","Owls are pets","Feathers are soft"],[2,"Honeybees visit flowers to collect nectar. Back at the hive, they turn it into honey.","Where is honey made?","In the hive","In flowers","In trees","In the ground"],[2,"Nora practiced piano every day for a month. At the recital she played without one mistake.","Why did Nora play well?","She practiced a lot","She was lucky","The song was short","She had help"],[2,"Camels store fat in their humps. This helps them go days without food in the desert.","What is in a camel's hump?","Fat","Water","Sand","Air"],[2,"The leaves turned orange and red. Kids raked big piles and jumped in them.","What season is it?","Fall","Summer","Spring","Winter"],[3,"Eli's hands shook as he walked on stage. He took a deep breath and began his speech.","How did Eli feel?","Nervous","Bored","Angry","Sleepy"],[3,"Grandma opened the oven, and the kitchen filled with a sweet, warm smell. Everyone rushed in.","What did Grandma likely make?","Cookies or cake","Soup","Salad","Ice cream"],[3,"Zoe looked at the dark clouds and grabbed her umbrella before leaving.","Why did Zoe take an umbrella?","She thought it would rain","It was sunny","It was a gift","She was cold"],[3,"Recycling turns old cans and paper into new things. It saves trees and keeps trash out of landfills.","Main idea?","Recycling helps the planet","Cans are shiny","Trees are tall","Trash is smelly"],[3,"The puppy's tail stopped wagging when Jack left for school. It lay by the door all day.","How did the puppy feel?","Sad / lonely","Excited","Hungry","Scared of Jack"],[3,"Coral reefs are home to many fish. But warmer oceans can make coral turn white and die.","What can harm coral?","Warmer oceans","Fish","Sand","Waves"]];
+function pick(bank){const L=S.lvl[G.type];G.used=G.used||[];let pool=bank.filter((q,i)=>q[0]<=L&&!G.used.includes(i));if(!pool.length){G.used=[];pool=bank.filter(q=>q[0]<=L)}const q=pool[rnd(0,pool.length-1)];G.used.push(bank.indexOf(q));return q}
+function bankQ(bank){const q=pick(bank);opts(q[1],q[2],q.slice(2));const e=document.querySelector(".q");e.style.fontSize="1.8em";if(q[3]===F||q[3]===T)$("area").lastChild.style.gridTemplateColumns="1fr 1fr"}
+function storyQ(){const q=pick(STORY);opts(q[2],q[3],q.slice(3));const e=document.querySelector(".q");e.style.fontSize="1.6em";e.insertAdjacentHTML("beforebegin",`<div class="passage">📖 ${q[1]}</div>`);$("area").lastChild.querySelectorAll("button").forEach(b=>b.style.fontSize="1.2em")}
+// Memory (sequence)
+const PADS=[["#e74c3c",262],["#3498db",330],["#2ecc71",392],["#f1c40f",523]];
+function memQ(){const n=S.lvl.mem;G.seq=Array.from({length:n},()=>rnd(0,3));G.pos=0;G.lock=true;
+ $("area").innerHTML=`<div class="q" style="font-size:2em">👀 Watch… (${n})</div><div class="pads">${PADS.map((p,i)=>`<button style="background:${p[0]}" data-i="${i}"></button>`).join("")}</div>`;
+ const bs=[...document.querySelectorAll(".pads button")];bs.forEach(b=>b.onclick=()=>tap(+b.dataset.i,bs));
+ let i=0;const me=G;const play=()=>{if(G!==me)return;if(G.paused){setTimeout(play,300);return}if(i>=G.seq.length){G.lock=false;$("area").firstChild.textContent="👆 Your turn!";return}
+  const k=G.seq[i++];bs[k].classList.add("lit");beep(PADS[k][1],.3);setTimeout(()=>{bs[k].classList.remove("lit");setTimeout(play,200)},450)};setTimeout(play,600)}
+function tap(k,bs){if(G.lock||G.paused)return;bs[k].classList.add("lit");beep(PADS[k][1],.2);setTimeout(()=>bs[k].classList.remove("lit"),200);
+ if(k!==G.seq[G.pos]){S.lvl.mem=Math.max(2,S.lvl.mem-1);answer(false);return}
+ if(++G.pos===G.seq.length){S.lvl.mem=Math.min(9,S.lvl.mem+1);answer(true)}}
+function end(){clearInterval(timer);if(!G)return;S.pts+=G.pts;S.best=Math.max(S.best,G.best);S.rounds++;S.played[G.type]=(S.played[G.type]||0)+1;
+ const nb=BADGES.filter(b=>b[2](S)&&!S.badges.includes(b[0]));nb.forEach(b=>S.badges.push(b[0]));save();
+ $("brkMsg").innerHTML=`You earned <b>${G.pts}</b> ⭐ · ${G.ok} right!${nb.length?"<br>New badge: "+nb.map(b=>b[0]+" "+b[1]).join(", "):""}<br>Great effort! 🎉`;
+ G=null;show("brk");[523,659,784].forEach((f,i)=>setTimeout(()=>beep(f,.2),i*120));
+ const tips=["Breathe in… breathe out…","Stretch your arms up high! 🙆","Wiggle your fingers! 🖐","Roll your shoulders 3 times"];$("brkTxt").textContent=tips[rnd(0,3)]}
+function home(){renderHome();show("home")}
+renderHome();
+</script></body></html>

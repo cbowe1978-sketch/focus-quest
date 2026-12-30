@@ -1,2 +1,7 @@
-# focus-quest
-Focus Quest: a calm, focus-building game for kids with ADHD
+# Focus Quest
+
+A calm, focus-building browser game for kids with ADHD.
+
+[**Play it**](https://cbowe1978-sketch.github.io/focus-quest/)
+
+![Focus Quest home screen](screenshot.png)
